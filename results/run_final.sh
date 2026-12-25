@@ -19,7 +19,7 @@ w=$1; n=$2
 for i in "${!JOBS[@]}"; do
   [ $((i % n)) -eq $w ] || continue
   IFS='|' read name flags seed t <<< "${JOBS[$i]}"
-  [ -f $OUT/${name}_${t}_s${seed}.json ] && continue
+  f=$OUT/${name}_${t}_s${seed}; [ -f $f.json ] && [ -f ${f}_scores.npy ] && continue  # later analyses need the scores
   .venv/bin/python -m datasets.tb_multi.loco_train --target $t --name $name --seed $seed $COMMON $flags 2>&1 | grep -E "RESULT|Error|Traceback" >> results/loco_final.log
 done
 echo "DONE worker $w" >> results/loco_final.log

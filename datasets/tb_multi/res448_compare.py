@@ -8,7 +8,7 @@ import numpy as np
 from sklearn.metrics import roc_auc_score
 
 from datasets.tb_multi.artefact_adjust import load_scores
-from datasets.tb_multi.common import ALL, SOURCES, load_all
+from datasets.tb_multi.common import SOURCES, load_all
 
 SEEDS = [0, 1, 2, 3, 4]
 
@@ -18,7 +18,7 @@ def zs(s):
 
 
 def main():
-    _, meta = load_all(None, corpora=ALL)
+    _, meta = load_all(None)
     L = ["| target | 224 px per-seed | 448 px per-seed | 224 px seed-avg | 448 px seed-avg | 448 minus 224 [95% CI] |", "|---|---|---|---|---|---|"]
     rng = np.random.default_rng(0)
     for t in SOURCES + ["cidrz"]:
