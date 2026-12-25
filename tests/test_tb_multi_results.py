@@ -4,7 +4,10 @@ import json
 import numpy as np
 import pytest
 
-from datasets.tb_multi import common
+# pandas is an optional extra (`.[tb_multi]`), not in requirements.txt, which CI installs.
+pytest.importorskip("pandas")
+
+from datasets.tb_multi import common  # noqa: E402
 
 
 def test_save_result_replaces_pair(tmp_path):
