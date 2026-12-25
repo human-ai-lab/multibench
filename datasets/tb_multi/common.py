@@ -1,4 +1,7 @@
 """Shared loading/metrics for the cross-corpus TB experiments (after `standardize` + `dedup`)."""
+import json
+import os
+
 import numpy as np
 import pandas as pd
 from sklearn.metrics import roc_auc_score
@@ -34,6 +37,20 @@ def load_all(suffix="xrv", kind="npy", corpora=None):
         feats.append(np.asarray(x[m["row"].values]) if x is not None else None)
     meta = pd.concat(metas, ignore_index=True)
     return (np.concatenate(feats) if feats[0] is not None else None), meta
+
+
+def save_result(stem, result, scores):
+    """Write <stem>_scores.npy, then <stem>.json. The old JSON is removed first and both files are renamed into place,
+    so an interrupted (re)run never leaves a truncated file or a JSON next to scores from another run."""
+    js, npy = stem + ".json", stem + "_scores.npy"
+    if os.path.exists(js):
+        os.remove(js)
+    with open(npy + ".tmp", "wb") as f:
+        np.save(f, np.asarray(scores, dtype=np.float32))
+    os.replace(npy + ".tmp", npy)
+    with open(js + ".tmp", "w") as f:
+        json.dump(result, f, indent=1, default=float)
+    os.replace(js + ".tmp", js)
 
 
 def boot_auc_ci(y, s, n_boot=1000, seed=0):
