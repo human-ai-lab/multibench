@@ -27,7 +27,7 @@ import torch.nn.functional as F
 from sklearn.metrics import roc_auc_score
 from torchvision.models import ViT_B_16_Weights, vit_b_16
 
-from datasets.tb_multi.common import ALL, EXTERNAL, SOURCES, boot_auc_ci, load_all, op_points
+from datasets.tb_multi.common import ALL, EXTERNAL, SOURCES, boot_auc_ci, load_all, op_points, save_result
 from datasets.tb_multi.standardize import OUT_DIR
 from utils.device import get_device
 
@@ -415,8 +415,7 @@ def main():
             k = (cat == other) | (yt == 1)
             r[f"auc_vs_{other}"] = float(roc_auc_score(yt[k], s[k]))
     tag = f"{args.name}_{args.target}_s{args.seed}"
-    json.dump(r, open(os.path.join(args.outdir, tag + ".json"), "w"), indent=1, default=float)
-    np.save(os.path.join(args.outdir, tag + "_scores.npy"), s.astype(np.float32))
+    save_result(os.path.join(args.outdir, tag), r, s)
     if args.target in EXTERNAL and args.eval_ext:  # the model is trained on the four sources only, so it can score the other external corpora
         for oth in EXTERNAL:
             if oth == args.target or oth not in corp:
@@ -425,8 +424,7 @@ def main():
             so, yo = margins(net, embed_all(net, X[io]), args.dstd), meta.label.values[io]
             ro = dict(args=vars(args), auc=float(roc_auc_score(yo, so)), auc_ci=boot_auc_ci(yo, so),
                       **op_points(yo, so, thr), thr=thr, n=int(len(yo)), pos=int(yo.sum()))
-            json.dump(ro, open(os.path.join(args.outdir, f"{args.name}_ext-{oth}_s{args.seed}.json"), "w"), indent=1, default=float)
-            np.save(os.path.join(args.outdir, f"{args.name}_ext-{oth}_s{args.seed}_scores.npy"), so.astype(np.float32))
+            save_result(os.path.join(args.outdir, f"{args.name}_ext-{oth}_s{args.seed}"), ro, so)
             print(f"EXT {args.name} {oth} s{args.seed} AUC {ro['auc']:.3f}", flush=True)
     print(f"RESULT {tag} AUC {r['auc']:.3f} [{r['auc_ci'][0]:.3f},{r['auc_ci'][1]:.3f}] "
           f"sens@spec70 {r['sens_at_spec70']:.2f} spec@sens90 {r['spec_at_sens90']:.2f} "
