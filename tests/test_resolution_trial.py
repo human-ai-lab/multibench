@@ -120,3 +120,18 @@ def test_zero_closing_iterations_keeps_the_mask():
     m = np.zeros((20, 20), bool)
     m[4:16, 4:16] = True
     np.testing.assert_array_equal(refine_mask(m, 0, 0), m)
+
+
+def _run_that_fails_for_r448(arm, target, seed):
+    if arm == "r448":
+        raise RuntimeError("boom")
+
+
+def test_train_counts_failed_runs_and_carries_on(monkeypatch, capsys):
+    monkeypatch.setattr(rt, "run", _run_that_fails_for_r448)
+    monkeypatch.setattr(rt, "is_done", lambda *job: False)
+    monkeypatch.setattr(rt, "worker_jobs", lambda *a: [("r448", "nlm", 0), ("r224", "nlm", 0), ("r448", "nlm", 1)])
+    with pytest.raises(SystemExit) as exit_info:
+        rt.train(rt.PRIMARY, 0, 1)
+    assert exit_info.value.code == 1
+    assert "(2 failed)" in capsys.readouterr().out

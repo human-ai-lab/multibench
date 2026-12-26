@@ -16,8 +16,8 @@ Everything is written under `results/resolution_pair/` and `data/resolution_pair
 import argparse
 import hashlib
 import json
+import multiprocessing
 import os
-import subprocess
 import sys
 import time
 
@@ -359,13 +359,16 @@ def worker_jobs(arms, worker, n_workers):
 
 
 def train(arms, worker, n_workers):
+    # one fresh process per run: clean GPU state, per-run peak memory, and a crash does not stop the remaining runs
+    ctx = multiprocessing.get_context("spawn")
     failed = 0
     for arm, t, s in worker_jobs(arms, worker, n_workers):
         if is_done(arm, t, s):
             continue
-        cmd = [sys.executable, "-m", "datasets.tb_multi.resolution_trial", "run", "--arm", arm, "--target", t,
-               "--seed", str(s)]
-        failed += subprocess.run(cmd).returncode != 0
+        job = ctx.Process(target=run, args=(arm, t, s))
+        job.start()
+        job.join()
+        failed += job.exitcode != 0
     print(f"DONE worker {worker} ({failed} failed)", flush=True)
     sys.exit(1 if failed else 0)
 
@@ -581,7 +584,7 @@ def main():
     tr.add_argument("--secondary", action="store_true", help="also train the independently masked 448 px arm")
     tr.add_argument("--worker", type=int, default=0)
     tr.add_argument("--n-workers", type=int, default=1)
-    one = sub.add_parser("run", help="a single training run (used by `train`)")
+    one = sub.add_parser("run", help="a single training run")
     one.add_argument("--arm", required=True, choices=list(ARMS))
     one.add_argument("--target", required=True, choices=TARGETS)
     one.add_argument("--seed", type=int, required=True)
