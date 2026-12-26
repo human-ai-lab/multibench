@@ -1,0 +1,205 @@
+{
+ "masks": {
+  "qatar": {
+   "n": 4200,
+   "shared_224": {
+    "dilate": 6,
+    "close": 3,
+    "min_area": 0.05,
+    "coverage": 0.4385437301224125,
+    "failures": 5,
+    "failure_rate": 0.0011904761904761906
+   },
+   "transferred_448": {
+    "dilate": 6,
+    "close": 3,
+    "min_area": 0.05,
+    "coverage": 0.4385437301224125,
+    "failures": 5,
+    "failure_rate": 0.0011904761904761906
+   },
+   "independent_448": {
+    "dilate": 12,
+    "close": 6,
+    "min_area": 0.05,
+    "coverage": 0.4364512933060331,
+    "failures": 3,
+    "failure_rate": 0.0007142857142857143
+   },
+   "dice_transferred_vs_independent": 0.9867228638149936,
+   "iou_transferred_vs_independent": 0.9743610818308447
+  },
+  "montgomery": {
+   "n": 138,
+   "shared_224": {
+    "dilate": 6,
+    "close": 3,
+    "min_area": 0.05,
+    "coverage": 0.4033643603501183,
+    "failures": 0,
+    "failure_rate": 0.0
+   },
+   "transferred_448": {
+    "dilate": 6,
+    "close": 3,
+    "min_area": 0.05,
+    "coverage": 0.4033643603501183,
+    "failures": 0,
+    "failure_rate": 0.0
+   },
+   "independent_448": {
+    "dilate": 12,
+    "close": 6,
+    "min_area": 0.05,
+    "coverage": 0.40097465616681455,
+    "failures": 0,
+    "failure_rate": 0.0
+   },
+   "dice_transferred_vs_independent": 0.9886274941188053,
+   "iou_transferred_vs_independent": 0.97755579863234
+  },
+  "shenzhen": {
+   "n": 662,
+   "shared_224": {
+    "dilate": 6,
+    "close": 3,
+    "min_area": 0.05,
+    "coverage": 0.41587975883801404,
+    "failures": 0,
+    "failure_rate": 0.0
+   },
+   "transferred_448": {
+    "dilate": 6,
+    "close": 3,
+    "min_area": 0.05,
+    "coverage": 0.41587975883801404,
+    "failures": 0,
+    "failure_rate": 0.0
+   },
+   "independent_448": {
+    "dilate": 12,
+    "close": 6,
+    "min_area": 0.05,
+    "coverage": 0.4133685755445966,
+    "failures": 0,
+    "failure_rate": 0.0
+   },
+   "dice_transferred_vs_independent": 0.9898052197518438,
+   "iou_transferred_vs_independent": 0.9798451275969954
+  },
+  "tbx11k": {
+   "n": 8400,
+   "shared_224": {
+    "dilate": 6,
+    "close": 3,
+    "min_area": 0.05,
+    "coverage": 0.39867218106550656,
+    "failures": 0,
+    "failure_rate": 0.0
+   },
+   "transferred_448": {
+    "dilate": 6,
+    "close": 3,
+    "min_area": 0.05,
+    "coverage": 0.39867218106550656,
+    "failures": 0,
+    "failure_rate": 0.0
+   },
+   "independent_448": {
+    "dilate": 12,
+    "close": 6,
+    "min_area": 0.05,
+    "coverage": 0.3963375163472197,
+    "failures": 0,
+    "failure_rate": 0.0
+   },
+   "dice_transferred_vs_independent": 0.9887629612448016,
+   "iou_transferred_vs_independent": 0.9778308319993729
+  },
+  "pakistan": {
+   "n": 3008,
+   "shared_224": {
+    "dilate": 6,
+    "close": 3,
+    "min_area": 0.05,
+    "coverage": 0.6130676420728335,
+    "failures": 1,
+    "failure_rate": 0.0003324468085106383
+   },
+   "transferred_448": {
+    "dilate": 6,
+    "close": 3,
+    "min_area": 0.05,
+    "coverage": 0.6130676420728335,
+    "failures": 1,
+    "failure_rate": 0.0003324468085106383
+   },
+   "independent_448": {
+    "dilate": 12,
+    "close": 6,
+    "min_area": 0.05,
+    "coverage": 0.6158992411891386,
+    "failures": 1,
+    "failure_rate": 0.0003324468085106383
+   },
+   "dice_transferred_vs_independent": 0.9882922350033392,
+   "iou_transferred_vs_independent": 0.9770407716647975
+  },
+  "cidrz": {
+   "n": 364,
+   "shared_224": {
+    "dilate": 6,
+    "close": 3,
+    "min_area": 0.05,
+    "coverage": 0.36540651631531734,
+    "failures": 0,
+    "failure_rate": 0.0
+   },
+   "transferred_448": {
+    "dilate": 6,
+    "close": 3,
+    "min_area": 0.05,
+    "coverage": 0.36540651631531734,
+    "failures": 0,
+    "failure_rate": 0.0
+   },
+   "independent_448": {
+    "dilate": 12,
+    "close": 6,
+    "min_area": 0.05,
+    "coverage": 0.366205968726347,
+    "failures": 0,
+    "failure_rate": 0.0
+   },
+   "dice_transferred_vs_independent": 0.9864340945716877,
+   "iou_transferred_vs_independent": 0.973405404599079
+  }
+ },
+ "data_sha256": {
+  "r224": {
+   "qatar": "9e7591154ebfb0a8f6b5be5cdd51f9811e63ba1a547693d636eda7fa779d4852",
+   "montgomery": "0cc68f71970c826ae29387fe7e48d54c7aee52f9606aa716fbd1d89c596864dc",
+   "shenzhen": "3c2fe2aad4daada5228a8e36db310e0c0532b48f04c3f5a2b22fd6738914667f",
+   "tbx11k": "ec8b87adf06263039a10132ad0de08ecee607e8d8276a5738e53927c3686b7eb",
+   "pakistan": "cb44a1a480952d29a30ad8ea99fd011c20ab5ebc30e72565ecb534e934638bc1",
+   "cidrz": "225a3482064ce3b98e3a5a4dd37dc833caf62fca85bce41b42c28f762e738e4e"
+  },
+  "r448": {
+   "qatar": "66e4a83f74453b47632b1e780d085de86ed3588eb6010de95b002677d0144860",
+   "montgomery": "84ec728a5e750357cc59e98b0ef04e488b2f8bbe8554a17759ef29e17bb72cd1",
+   "shenzhen": "917209a3f1ce8c314cc6a4317e53eee2ba8dcbba863c9074d91f27525eadb907",
+   "tbx11k": "e1182a123460b770ee102d1d55958899286e36b04f04f20ad8795e2083673686",
+   "pakistan": "739e88439ec6f2589fe7b1335afeaa4c7773ef88e5096ff0ec62480dad83aa8c",
+   "cidrz": "bfc159d84b76a9e59d80c988d5f7a050c1f6d1436ff280f714be59ea67fae355"
+  },
+  "r448_indep": {
+   "qatar": "39575da10c37ffa4cccb6a9fe2b1dccd6da966262d9c34ed6dd62bfec35c41fc",
+   "montgomery": "e13d70fb0e35e7ef398cf448d1e898f165f3e3b37b3221d6a5c8a4827743a57e",
+   "shenzhen": "fad8646188517a9c50c2c19e1927478ee2d9c734820b195979f16e8c3ff68309",
+   "tbx11k": "acc77dd3548651c70a45373c6eec0ab9a10b21b802fff07936982a0076b4fafc",
+   "pakistan": "e38cf27244853ee99a7778eb7dde054b77387ed3d5e9e24321c7ac9f9c20211f",
+   "cidrz": "51512af4152fd9c8421e8d9c36c5638bd00f97c042d6017e90a84c7ef501a366"
+  }
+ },
+ "dedup_drop": "5e135713c5c9c8a7004a3282a9cb79dac9c0c6e1fbeecc5886bf7e922102ef0e"
+}
