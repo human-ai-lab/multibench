@@ -15,11 +15,13 @@ SPECS=(
 )
 JOBS=()
 for spec in "${SPECS[@]}"; do for seed in 0 1 2 3 4; do for t in qatar nlm tbx11k pakistan cidrz; do JOBS+=("$spec|$seed|$t"); done; done; done
-w=$1; n=$2
+w=$1; n=$2; failed=0
 for i in "${!JOBS[@]}"; do
   [ $((i % n)) -eq $w ] || continue
   IFS='|' read name flags seed t <<< "${JOBS[$i]}"
-  [ -f $OUT/${name}_${t}_s${seed}.json ] && continue
+  f=$OUT/${name}_${t}_s${seed}; [ -f $f.json ] && [ -f ${f}_scores.npy ] && continue  # later analyses need the scores
   .venv/bin/python -m datasets.tb_multi.loco_train --target $t --name $name --seed $seed $COMMON $flags 2>&1 | grep -E "RESULT|Error|Traceback" >> results/loco_final.log
+  [ ${PIPESTATUS[0]} -eq 0 ] || failed=$((failed+1))
 done
-echo "DONE worker $w" >> results/loco_final.log
+echo "DONE worker $w ($failed failed)" >> results/loco_final.log
+[ $failed -eq 0 ]
