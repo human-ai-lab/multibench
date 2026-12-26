@@ -60,8 +60,9 @@ def segment_lungs(gray01: np.ndarray, device, batch_size: int = 8) -> np.ndarray
     return masks
 
 
-def refine_mask(mask: np.ndarray, dilate: int) -> np.ndarray:
-    mask = ndimage.binary_closing(mask, iterations=3)
+def refine_mask(mask: np.ndarray, dilate: int, close: int = 3) -> np.ndarray:
+    if close > 0:  # scipy reads iterations < 1 as "repeat until stable", which would empty the mask
+        mask = ndimage.binary_closing(mask, iterations=close)
     mask = ndimage.binary_fill_holes(mask)
     if dilate > 0:
         mask = ndimage.binary_dilation(mask, iterations=dilate)

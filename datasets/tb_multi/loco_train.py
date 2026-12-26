@@ -27,7 +27,7 @@ import torch.nn.functional as F
 from sklearn.metrics import roc_auc_score
 from torchvision.models import ViT_B_16_Weights, vit_b_16
 
-from datasets.tb_multi.common import ALL, EXTERNAL, SOURCES, boot_auc_ci, load_all, op_points, save_result
+from datasets.tb_multi.common import ALL, EXTERNAL, SOURCES, boot_auc_ci, held_in_split, load_all, op_points, save_result
 from datasets.tb_multi.standardize import OUT_DIR
 from utils.device import get_device
 
@@ -51,7 +51,7 @@ class Net(nn.Module):
     parts are kept in eval mode so BatchNorm statistics do not drift. `features` returns (B, dim); ViT-style
     backbones can also return patch tokens (for the lesion auxiliary head)."""
 
-    def __init__(self, backbone, unfreeze_blocks, n_dom, mixstyle=0.0, mixstyle_alpha=0.1, cnn_unfreeze=1, img_size=224):
+    def __init__(self, backbone, unfreeze_blocks, n_dom, mixstyle=0.0, mixstyle_alpha=0.1, cnn_unfreeze=1, img_size=224, revision=None):
         super().__init__()
         self.kind = backbone
         assert img_size == 224 or backbone == "raddino", "--img-size is only supported for raddino"
@@ -64,7 +64,7 @@ class Net(nn.Module):
             body, tail, self.dim = self.vit, list(self.vit.encoder.layers)[-unfreeze_blocks:] + [self.vit.encoder.ln], 768
         elif backbone == "raddino":
             from transformers import AutoModel
-            self.vit = AutoModel.from_pretrained("microsoft/rad-dino")
+            self.vit = AutoModel.from_pretrained("microsoft/rad-dino", revision=revision)
             body, tail, self.dim = self.vit, list(self.vit.encoder.layer)[-unfreeze_blocks:] + [self.vit.layernorm], 768
         elif backbone == "resnet50":
             from torchvision.models import ResNet50_Weights, resnet50
@@ -266,15 +266,7 @@ def main():
     dom = torch.tensor([srcs.index(d) if d in srcs else -1 for d in dom_names], device=dev)
     n_dom = len(srcs)
 
-    # held-in train / val split (10% of every source, stratified, fixed by seed 0 so all methods share it)
-    rng = np.random.default_rng(0)
-    is_tr = np.zeros(len(meta), bool); is_va = np.zeros(len(meta), bool)
-    for s in srcs:
-        for c in (0, 1):
-            idx = np.flatnonzero((dom_names == s) & (meta.label.values == c))
-            rng.shuffle(idx)
-            k = max(1, int(0.1 * len(idx)))
-            is_va[idx[:k]] = True; is_tr[idx[k:]] = True
+    is_tr, is_va = held_in_split(meta, srcs)
     tr_idx = torch.from_numpy(np.flatnonzero(is_tr)).to(dev)
     va_idx = np.flatnonzero(is_va)
     te_idx = np.flatnonzero(dom_names == args.target)
