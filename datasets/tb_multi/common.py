@@ -22,13 +22,15 @@ ALL = CORPORA + ["india", "vindr"]
 SOURCES = ["qatar", "nlm", "tbx11k", "pakistan"]
 
 
-def load_all(suffix="xrv", kind="npy", corpora=None):
-    """Concatenate corpora (minus the dedup drop list, TBX11K latent/uncertain) -> (X, meta DataFrame)."""
+def load_all(suffix="xrv", kind="npy", corpora=None, root=None):
+    """Concatenate corpora (minus the dedup drop list, TBX11K latent/uncertain) -> (X, meta DataFrame).
+    `root` overrides the cache directory chosen by TB_RES."""
+    root = root or OUT_DIR
     drop = pd.read_csv("results/tb_multi_dedup_drop.csv")
     metas, feats = [], []
     for c in (corpora or CORPORA):
-        m = pd.read_csv(f"{OUT_DIR}/{c}_meta.csv")
-        x = np.load(f"{OUT_DIR}/{c}_{suffix}.npy", mmap_mode="r") if suffix else None
+        m = pd.read_csv(f"{root}/{c}_meta.csv")
+        x = np.load(f"{root}/{c}_{suffix}.npy", mmap_mode="r") if suffix else None
         keep = ~m["id"].isin(set(drop[drop.corpus == c]["id"]))
         if "use_for_binary" in m:
             keep &= m["use_for_binary"].fillna(True).astype(bool)
@@ -51,6 +53,20 @@ def save_result(stem, result, scores):
     with open(js + ".tmp", "w") as f:
         json.dump(result, f, indent=1, default=float)
     os.replace(js + ".tmp", js)
+
+
+def held_in_split(meta, sources):
+    """Boolean (train, val) masks: 10% of every (source, label) cell held in, stratified and fixed by seed 0 so all
+    methods share it."""
+    rng = np.random.default_rng(0)
+    is_tr = np.zeros(len(meta), bool); is_va = np.zeros(len(meta), bool)
+    for s in sources:
+        for c in (0, 1):
+            idx = np.flatnonzero((meta.domain.values == s) & (meta.label.values == c))
+            rng.shuffle(idx)
+            k = max(1, int(0.1 * len(idx)))
+            is_va[idx[:k]] = True; is_tr[idx[k:]] = True
+    return is_tr, is_va
 
 
 def boot_auc_ci(y, s, n_boot=1000, seed=0):

@@ -24,6 +24,7 @@ jobs:
         pip install pytest
         pip install pytest-cov
         pip install -r requirements.txt
+        pip install pandas  # datasets/tb_multi tests; without it they are skipped
         python -m pytest -s --cov-report xml --cov=utils --cov=unimodals/ --cov=training_structures/ --cov=robustness --cov=fusions/ --cov=objective_functions tests/test_*.py
     # - name: Upload coverage to Codecov
     #   uses: codecov/codecov-action@v2
