@@ -1,6 +1,6 @@
 """Lung masks (torchxrayvision ChestX-Det PSPNet, same recipe as tb_cxr_qatar/lung_mask_preprocess.py) for
 every standardized corpus. Writes <corpus>_mask.npy (bool, N x S x S, S = TB_RES), <corpus>_lung.npy (uint8,
-outside-lung = 0) and <corpus>_mask.json (parameters, coverage, failures). Segmentation failures (< --min-area of the
+outside-lung = 0) and <corpus>_mask.json (parameters, coverage, failed rows). Segmentation failures (< --min-area of the
 frame) are kept unmasked. --dilate and --close are pixel counts at size S, so scale them with TB_RES."""
 import argparse
 import hashlib
@@ -39,7 +39,8 @@ def main():
         np.save(os.path.join(OUT_DIR, f"{c}_lung.npy"), np.where(masks, img, 0).astype(np.uint8))
         with open(os.path.join(OUT_DIR, f"{c}_mask.json"), "w") as f:
             json.dump(dict(size=img.shape[-1], n=len(img), dilate=args.dilate, close=args.close, min_area=args.min_area,
-                           failures=int(failed.sum()), coverage=float(masks[~failed].mean()),
+                           failures=int(failed.sum()), failed=np.flatnonzero(failed).tolist(),
+                           coverage=float(masks[~failed].mean()),
                            image_sha256=hashlib.sha256(img.tobytes()).hexdigest(),
                            mask_sha256=hashlib.sha256(masks.tobytes()).hexdigest()), f, indent=1)
 

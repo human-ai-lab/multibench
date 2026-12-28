@@ -26,8 +26,9 @@
     "failures": 3,
     "failure_rate": 0.0007142857142857143
    },
-   "dice_transferred_vs_independent": 0.9867228638149936,
-   "iou_transferred_vs_independent": 0.9743610818308447
+   "overlap_cases": 4195,
+   "dice_transferred_vs_independent": 0.9871089980209554,
+   "iou_transferred_vs_independent": 0.9747666884612255
   },
   "montgomery": {
    "n": 138,
@@ -55,6 +56,7 @@
     "failures": 0,
     "failure_rate": 0.0
    },
+   "overlap_cases": 138,
    "dice_transferred_vs_independent": 0.9886274941188053,
    "iou_transferred_vs_independent": 0.97755579863234
   },
@@ -84,6 +86,7 @@
     "failures": 0,
     "failure_rate": 0.0
    },
+   "overlap_cases": 662,
    "dice_transferred_vs_independent": 0.9898052197518438,
    "iou_transferred_vs_independent": 0.9798451275969954
   },
@@ -113,6 +116,7 @@
     "failures": 0,
     "failure_rate": 0.0
    },
+   "overlap_cases": 8400,
    "dice_transferred_vs_independent": 0.9887629612448016,
    "iou_transferred_vs_independent": 0.9778308319993729
   },
@@ -142,8 +146,9 @@
     "failures": 1,
     "failure_rate": 0.0003324468085106383
    },
-   "dice_transferred_vs_independent": 0.9882922350033392,
-   "iou_transferred_vs_independent": 0.9770407716647975
+   "overlap_cases": 3007,
+   "dice_transferred_vs_independent": 0.9882883414998485,
+   "iou_transferred_vs_independent": 0.9770331364042935
   },
   "cidrz": {
    "n": 364,
@@ -171,6 +176,7 @@
     "failures": 0,
     "failure_rate": 0.0
    },
+   "overlap_cases": 364,
    "dice_transferred_vs_independent": 0.9864340945716877,
    "iou_transferred_vs_independent": 0.973405404599079
   }
@@ -200,6 +206,44 @@
    "pakistan": "e38cf27244853ee99a7778eb7dde054b77387ed3d5e9e24321c7ac9f9c20211f",
    "cidrz": "51512af4152fd9c8421e8d9c36c5638bd00f97c042d6017e90a84c7ef501a366"
   }
+ },
+ "source_sha256": {
+  "data/tb_multi/qatar.npy": "fdc6c32d0c2d1089c85ff5e08837254a7818b08d092b186eb327305547702f2e",
+  "data/tb_multi/qatar_meta.csv": "f5fafbfda313064024722545ab1473dc27c5ae85d8942cfc373d66da2f405386",
+  "data/tb_multi/montgomery.npy": "592b342cedb23699e7e547e8d47dfee657c4256867a81914dce42b75c8614ccb",
+  "data/tb_multi/montgomery_meta.csv": "9e64343ea9818247d048910ac4930f9193524fb6f8207f53c6416acaccda12e5",
+  "data/tb_multi/shenzhen.npy": "515309eb3cf7186c1bd0e472301e67ce2a782ff3e56f7f2874d8dc30aa379142",
+  "data/tb_multi/shenzhen_meta.csv": "59cf66cbaad249cd4907f897502fe85b909785073f3794db742de5f13683dcb1",
+  "data/tb_multi/tbx11k.npy": "f98f200ab84b8dda7da7e5de8520cceb0232d5f36cab7800121feba1fac7177c",
+  "data/tb_multi/tbx11k_meta.csv": "75d1957742a40fb5287982cd647bdd455b716277abfcf74362ec1c0975a71889",
+  "data/tb_multi/pakistan.npy": "d335910c2dd373774c926b01f3c4e578d27e5ace440776081d3f9fa76e25b34f",
+  "data/tb_multi/pakistan_meta.csv": "1a1ddb5ff618da277599830202cd420ec3a175eaa2702560f9ff30ef1a82bd56",
+  "data/tb_multi/cidrz.npy": "bf2c85b9840447ee2d3bb1df2feef526777a6d5db7bb7360e21edde1cdcc0ff6",
+  "data/tb_multi/cidrz_meta.csv": "f7cffc3530ce7226bf540b6aaeceee8bc0941b980e57c458113ac685622372db",
+  "data/tb_multi_448/qatar.npy": "7b95dbbafc0a16488c7dc42eea1a9188467296e0ea2f2595f779c755971cab58",
+  "data/tb_multi_448/qatar_meta.csv": "f5fafbfda313064024722545ab1473dc27c5ae85d8942cfc373d66da2f405386",
+  "data/tb_multi_448/montgomery.npy": "96fb49c47b8345e1baa15c872e3b7e28c12c3d2932641fbebfb43ce608a2fd72",
+  "data/tb_multi_448/montgomery_meta.csv": "9e64343ea9818247d048910ac4930f9193524fb6f8207f53c6416acaccda12e5",
+  "data/tb_multi_448/shenzhen.npy": "407769e9dcacece8b4e10bb1aef2a9f56ef9f7565907ed50507ab053944dfd1d",
+  "data/tb_multi_448/shenzhen_meta.csv": "59cf66cbaad249cd4907f897502fe85b909785073f3794db742de5f13683dcb1",
+  "data/tb_multi_448/tbx11k.npy": "700e1bb5d1d250858f1fe856a1d88f62e151efa7b1b912ba86b5b9d1f93e39a8",
+  "data/tb_multi_448/tbx11k_meta.csv": "75d1957742a40fb5287982cd647bdd455b716277abfcf74362ec1c0975a71889",
+  "data/tb_multi_448/pakistan.npy": "4446115d23c2a40061d5efe1a967fda8126e2c3b77eb4c576e72df8084983e59",
+  "data/tb_multi_448/pakistan_meta.csv": "1a1ddb5ff618da277599830202cd420ec3a175eaa2702560f9ff30ef1a82bd56",
+  "data/tb_multi_448/cidrz.npy": "3481b61dc004bdb33fc99ea1da73f8b73856cc6b7beef32229f3024e7fcbfcdc",
+  "data/tb_multi_448/cidrz_meta.csv": "2b948d5ec5a87642b5f9cdc02a108d21005f09c7834988cfc2e7601e6850bb9b",
+  "data/tb_multi/qatar_mask.npy": "ad050150c9963c48e3ca47c686a5bd3ff69390507eaeb98430ec492dcb3beaf9",
+  "data/tb_multi/qatar_mask.json": "740057f2902d622bd42b6fe0de2950ed53cef5a411bde91459f8cd74e2053cb2",
+  "data/tb_multi/montgomery_mask.npy": "b5bade29c0bd90199a0396f5c23bbd2ae5ada0f44fe3904ed26310736ee3dc6d",
+  "data/tb_multi/montgomery_mask.json": "67389d7c4cf8ad16cee938e07eaae3a9adac044548a9435cb9a382fc90de4a90",
+  "data/tb_multi/shenzhen_mask.npy": "d24358b391596aa0863604ba012c31af530b0e94d6c92b11578bee6e3520757a",
+  "data/tb_multi/shenzhen_mask.json": "4083ece595b885f4cc32da6a8ef138020814f74aa8d5d1c81634f1cc1cdde721",
+  "data/tb_multi/tbx11k_mask.npy": "efbe3d1be0ea3423a7af277728b866cf531bda816aeb5dfbaa8a994407253576",
+  "data/tb_multi/tbx11k_mask.json": "d9df6698809bd4b1043b536cc8199a9e9c39b123ca00da3cdab97acc829ffab7",
+  "data/tb_multi/pakistan_mask.npy": "127d2e12cc4ed04f9eea9e4b12ea712fe3c5f5eeb2a401ca50977673549fadf9",
+  "data/tb_multi/pakistan_mask.json": "52c169740859b5aa3f3bd17adb4881960ede1b075dafabe61250555cc518c1fc",
+  "data/tb_multi/cidrz_mask.npy": "9c73e727bb9fe8d6301ad25957abd419b9bcbcc71fe3e6281c41d40ebda83e77",
+  "data/tb_multi/cidrz_mask.json": "1259f5623402c1828814fe8a6d3c5b8579c430891773982d08c9a5a1696b54f2"
  },
  "dedup_drop": "5e135713c5c9c8a7004a3282a9cb79dac9c0c6e1fbeecc5886bf7e922102ef0e"
 }

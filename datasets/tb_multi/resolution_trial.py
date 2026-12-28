@@ -5,6 +5,8 @@ Arms: `r224`, `r448` (primary: the 224 px lung masks transferred to 448 px with 
 microbatches, accumulation 2, 8 x 150 updates = 76,800 sample draws), the same held-in split, initial head, ordered
 training indices and augmentation parameters (drawn in 224 px units). The primary checkpoint is the last one.
 Everything is written under `results/resolution_pair/` and `data/resolution_pair/`; historical runs are not reused.
+`prepare.json` records hashes of the source caches and of the prepared arrays, and each run records the code it was made
+with: after a change to either, `train` redoes the affected runs and `report` refuses the old ones.
 
     TB_RES=224 python -m datasets.tb_multi.standardize
     TB_RES=448 python -m datasets.tb_multi.standardize
@@ -14,7 +16,12 @@ Everything is written under `results/resolution_pair/` and `data/resolution_pair
     python -m datasets.tb_multi.resolution_trial report
 """
 import argparse
+import contextlib
+import fcntl
+import functools
 import hashlib
+import inspect
+import itertools
 import json
 import multiprocessing
 import os
@@ -50,6 +57,9 @@ CFG = dict(model="microsoft/rad-dino", revision="110cbc18d5133582e320b43d53bf5c4
 PAIRED = ["train_cases", "val_cases", "eval_cases", "dedup_drop", "init_head", "pretrained_weights", "sample_indices",
           "augmentation"]
 N_BOOT = 10000
+# mean absolute grey-level difference allowed between a 224 px image and its 448 px version pooled to 224 px; both are
+# resized from the same source, and the current corpora differ by at most 1.4
+MAX_PAIR_MAD = 3.0
 
 
 def sha(*parts):
@@ -60,12 +70,55 @@ def sha(*parts):
     return h.hexdigest()
 
 
-def file_sha(path):
+@functools.lru_cache(maxsize=None)
+def _file_sha(path, *stat):
     h = hashlib.sha256()
     with open(path, "rb") as f:
         while block := f.read(1 << 24):
             h.update(block)
     return h.hexdigest()
+
+
+def file_sha(path):
+    st = os.stat(path)  # a file is hashed again only when it changed
+    return _file_sha(path, st.st_ino, st.st_size, st.st_mtime_ns)
+
+
+@contextlib.contextmanager
+def lock(name, shared=False, wait=False):
+    """Advisory lock on DATA_DIR/<name>.lock, released when the process ends."""
+    os.makedirs(DATA_DIR, exist_ok=True)
+    path = os.path.join(DATA_DIR, f"{name}.lock")
+    with open(path, "a") as f:
+        try:
+            fcntl.flock(f, (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | (0 if wait else fcntl.LOCK_NB))
+        except BlockingIOError:
+            raise RuntimeError(f"{path} is held by another prepare, train or report process") from None
+        yield
+
+
+def source_paths():
+    """The cache files `prepare` reads."""
+    paths = [f"{IMG_ROOT[r]}/{c}{e}" for r in (224, 448) for c in CORPORA for e in (".npy", "_meta.csv")]
+    return paths + [f"{IMG_ROOT[224]}/{c}_mask{e}" for c in CORPORA for e in (".npy", ".json")]
+
+
+def load_manifest(arms):
+    """prepare.json, after checking that the caches it was built from and the prepared arrays of `arms` are unchanged."""
+    path = os.path.join(OUT, "prepare.json")
+    if not os.path.exists(path):
+        raise ValueError(f"{path} is missing; run `prepare`")
+    with open(path) as f:
+        prep = json.load(f)
+    if "source_sha256" not in prep:
+        raise ValueError(f"{path} records no source caches; rerun `prepare`")
+    expected = dict(prep["source_sha256"])
+    for a in arms:
+        expected.update({os.path.join(DATA_DIR, a, f"{c}_lung.npy"): h for c, h in prep["data_sha256"][a].items()})
+    changed = [p for p, h in expected.items() if not os.path.exists(p) or file_sha(p) != h]
+    if changed:
+        raise ValueError(f"changed since `prepare` (rerun it): {', '.join(changed)}")
+    return prep
 
 
 def case_sha(meta, idx):
@@ -99,6 +152,18 @@ def transfer_mask(masks, size):
     return masks.repeat(k, axis=1).repeat(k, axis=2)
 
 
+def check_same_images(lo, hi, name, chunk=500):
+    """Raise unless each image of `hi` (N, k*s, k*s), pooled to s px, matches the image of `lo` (N, s, s) in its place."""
+    n, s = len(lo), lo.shape[-1]
+    k = hi.shape[-1] // s
+    mad = np.concatenate([
+        np.abs(hi[i:i + chunk].reshape(-1, s, k, s, k).mean((2, 4), dtype=np.float32) - lo[i:i + chunk]).mean((1, 2))
+        for i in range(0, n, chunk)])
+    bad = np.flatnonzero(mad > MAX_PAIR_MAD)
+    assert not len(bad), (f"{name}: {len(bad)} images differ between the two caches (first: row {bad[0]}, mean abs "
+                          f"difference {mad[bad[0]]:.1f}); rebuild both with datasets.tb_multi.standardize")
+
+
 def overlap(a, b):
     """Mean per-image (Dice, IoU) of two boolean mask stacks."""
     inter = (a & b).sum((1, 2)).astype(float)
@@ -112,11 +177,18 @@ def _mask_stats(masks, failed, params):
 
 
 def prepare():
+    with lock("inputs"):  # no run or report may read the arrays while they are rewritten
+        _prepare()
+
+
+def _prepare():
     device = get_device()
     for arm in ARMS:
         os.makedirs(os.path.join(DATA_DIR, arm), exist_ok=True)
     os.makedirs(OUT, exist_ok=True)
     stats, hashes = {}, {arm: {} for arm in ARMS}
+    manifest = os.path.join(OUT, "prepare.json")
+    sources = {path: file_sha(path) for path in source_paths() if os.path.exists(path)}
     for c in CORPORA:
         imgs = {r: np.load(f"{IMG_ROOT[r]}/{c}.npy") for r in (224, 448)}
         metas = [open(f"{IMG_ROOT[r]}/{c}_meta.csv").read().splitlines() for r in (224, 448)]
@@ -125,6 +197,7 @@ def prepare():
         # id/label/corpus are the first three columns; orig_h/w of the hi-res CIDRZ cache differ by construction
         ids = [[line.split(",")[:3] for line in m] for m in metas]
         assert ids[0] == ids[1], f"{c}: the 224 and 448 px caches list different cases"
+        check_same_images(imgs[224], imgs[448], c)
         info_path = f"{IMG_ROOT[224]}/{c}_mask.json"
         if not os.path.exists(info_path):
             sys.exit(f"{info_path} is missing; run: TB_RES=224 python -m datasets.tb_multi.masks --dilate 6 --min-area 0.05")
@@ -135,22 +208,28 @@ def prepare():
         assert hashlib.sha256(shared.tobytes()).hexdigest() == info["mask_sha256"], f"{c}: {info_path} is stale"
         assert hashlib.sha256(imgs[224].tobytes()).hexdigest() == info.get("image_sha256"), \
             f"{c}: the 224 px masks were not built from the current image cache; rerun datasets.tb_multi.masks"
-        shared_failed = shared.all((1, 2))
+        assert "failed" in info, f"{c}: {info_path} does not list the failed segmentations; rerun datasets.tb_multi.masks"
+        shared_failed = np.zeros(len(shared), bool)
+        shared_failed[info["failed"]] = True
         up = transfer_mask(shared, 448)
         indep, indep_failed = build_masks(imgs[448], device, **INDEP_MASK)
-        dice, iou = overlap(up, indep)
+        ok = ~(shared_failed | indep_failed)  # a failed segmentation is an all-True placeholder, not a mask
+        dice, iou = overlap(up[ok], indep[ok])
         stats[c] = dict(n=len(shared), shared_224=_mask_stats(shared, shared_failed, SHARED_MASK),
                         transferred_448=_mask_stats(up, shared_failed, SHARED_MASK),
                         independent_448=_mask_stats(indep, indep_failed, INDEP_MASK),
-                        dice_transferred_vs_independent=dice, iou_transferred_vs_independent=iou)
+                        overlap_cases=int(ok.sum()), dice_transferred_vs_independent=dice,
+                        iou_transferred_vs_independent=iou)
         for arm, masks in (("r224", shared), ("r448", up), ("r448_indep", indep)):
             path = os.path.join(DATA_DIR, arm, f"{c}_lung.npy")
+            if os.path.exists(manifest):  # an interrupted prepare must not leave a manifest behind
+                os.remove(manifest)
             np.save(path, np.where(masks, imgs[ARMS[arm]], 0).astype(np.uint8))
             hashes[arm][c] = file_sha(path)
         print(f"{c}: n={len(shared)} coverage {stats[c]['shared_224']['coverage']:.3f} (independent 448: "
               f"{stats[c]['independent_448']['coverage']:.3f}), failures {int(shared_failed.sum())} "
               f"({int(indep_failed.sum())}), Dice {dice:.3f}", flush=True)
-    write_json(os.path.join(OUT, "prepare.json"), dict(masks=stats, data_sha256=hashes, dedup_drop=file_sha(DROP_LIST)))
+    write_json(manifest, dict(masks=stats, data_sha256=hashes, source_sha256=sources, dedup_drop=file_sha(DROP_LIST)))
 
 
 # ---------------------------------------------------------------- sampling and augmentation
@@ -234,29 +313,47 @@ def margins(net, X, idx, device):
     return np.concatenate(out)
 
 
-def current_data_sha(arm):
-    return json.load(open(os.path.join(OUT, "prepare.json")))["data_sha256"][arm]
+@functools.lru_cache(maxsize=None)
+def code_sha():
+    """Source of everything that decides what a run is trained on and what it computes."""
+    return sha(*(inspect.getsource(f) for f in (load_all, held_in_split, split_cases, sample_indices, draw_augmentation,
+                                                apply_augmentation, accumulated_step, margins, Net, op_points,
+                                                _train_one)))
+
+
+def prescribed(r):
+    """Whether a result was trained with the current configuration and the full training exposure."""
+    n_updates = CFG["epochs"] * CFG["updates_per_epoch"]
+    return r["config"] == CFG and r["updates"] == n_updates and \
+        r["sample_draws"] == n_updates * CFG["accumulation"] * CFG["microbatch"]
 
 
 def is_done(arm, target, seed):
     s = stem(arm, target, seed)
     if not all(os.path.exists(s + e) for e in (".json", "_scores.npy", "_extra.npz")):
         return False
-    r = json.load(open(s + ".json"))
+    with open(s + ".json") as f:
+        r = json.load(f)
+    data_sha = load_manifest([arm])["data_sha256"][arm]
     cases = split_cases(load_all(None, root=IMG_ROOT[ARMS[arm]])[1], target)[1]
-    return r["config"] == CFG and r["data_sha256"] == current_data_sha(arm) and \
+    return prescribed(r) and r.get("code_sha256") == code_sha() and r["data_sha256"] == data_sha and \
         r["fingerprint"]["dedup_drop"] == file_sha(DROP_LIST) and all(r["fingerprint"][k] == v for k, v in cases.items())
 
 
 def run(arm, target, seed):
+    # one writer per run, and no `prepare` between checking the inputs and reading them
+    with lock(f"run-{arm}_{target}_s{seed}"), lock("inputs", shared=True):
+        _train_one(arm, target, seed)
+
+
+def _train_one(arm, target, seed):
     res, device = ARMS[arm], get_device()
     torch.manual_seed(seed)
+    data_sha = load_manifest([arm])["data_sha256"][arm]  # also covers the row order of the metadata
     _, meta = load_all(None, root=IMG_ROOT[res])
-    data_sha = current_data_sha(arm)
     arrs = []
     for c in CORPORA:
         path = os.path.join(DATA_DIR, arm, f"{c}_lung.npy")
-        assert file_sha(path) == data_sha[c], f"{path} changed since `prepare`"
         arrs.append(np.load(path, mmap_mode="r")[meta[meta.corpus == c].row.values])
     X = np.concatenate(arrs)  # kept in host memory; batches are moved to the device
     y, dom = meta.label.values, meta.domain.values
@@ -331,14 +428,8 @@ def run(arm, target, seed):
             p.copy_(b)
     s_best, v_best, _, best_metrics = evaluate()
 
-    out = stem(arm, target, seed)
-    os.makedirs(os.path.dirname(out), exist_ok=True)
-    if os.path.exists(out + ".json"):
-        os.remove(out + ".json")
-    np.savez(out + "_extra.tmp.npz", val_final=v_final, val_best=v_best, test_best=s_best)
-    os.replace(out + "_extra.tmp.npz", out + "_extra.npz")
     result = dict(
-        arm=arm, res=res, target=target, seed=seed, config=CFG, data_sha256=data_sha,
+        arm=arm, res=res, target=target, seed=seed, config=CFG, data_sha256=data_sha, code_sha256=code_sha(),
         fingerprint=dict(cases, dedup_drop=file_sha(DROP_LIST), init_head=init_head,
                          pretrained_weights=pretrained, sample_indices=sha(picks),
                          augmentation=aug_hash.hexdigest()),
@@ -347,8 +438,19 @@ def run(arm, target, seed):
         cost=dict(train_seconds=train_seconds, wall_seconds=time.time() - t0, peak_train_gpu_gb=peak_gb,
                   inference_images_per_s=throughput),
         environment=dict(torch=torch.__version__, device=torch.cuda.get_device_name() if device.type == "cuda" else "cpu"))
-    save_result(out, result, s_final)  # writes the JSON last
+    publish(stem(arm, target, seed), result, s_final, val_final=v_final, val_best=v_best, test_best=s_best)
     print(f"RESULT {arm} {target} s{seed} final AUC {final['auc']:.3f} best-val AUC {best_metrics['auc']:.3f}", flush=True)
+
+
+def publish(out, result, scores, **extra):
+    """Write the three files of a run as one set: readers hold the same lock, and the JSON is written last."""
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    with lock("publish", wait=True):
+        if os.path.exists(out + ".json"):
+            os.remove(out + ".json")
+        np.savez(out + "_extra.tmp.npz", **extra)
+        os.replace(out + "_extra.tmp.npz", out + "_extra.npz")
+        save_result(out, result, scores)
 
 
 def worker_jobs(arms, worker, n_workers):
@@ -358,17 +460,40 @@ def worker_jobs(arms, worker, n_workers):
     return [(arm, t, s) for t, s in pairs[worker::n_workers] for arm in arms]
 
 
+def mismatched(arms, target, seed):
+    """Whether all runs of a pair exist but differ in cases, weights, draws or augmentation."""
+    paths = [stem(a, target, seed) + ".json" for a in arms]
+    if not all(os.path.exists(p) for p in paths):
+        return False
+    prints = []
+    for p in paths:
+        with open(p) as f:
+            prints.append(json.load(f)["fingerprint"])
+    return any(x[k] != prints[0][k] for x in prints[1:] for k in PAIRED)
+
+
 def train(arms, worker, n_workers):
     # one fresh process per run: clean GPU state, per-run peak memory, and a crash does not stop the remaining runs
     ctx = multiprocessing.get_context("spawn")
-    failed = 0
-    for arm, t, s in worker_jobs(arms, worker, n_workers):
-        if is_done(arm, t, s):
-            continue
+    load_manifest(arms)  # fail once here rather than in every run
+
+    def launch(arm, t, s):
         job = ctx.Process(target=run, args=(arm, t, s))
         job.start()
         job.join()
-        failed += job.exitcode != 0
+        return job.exitcode == 0
+
+    failed = 0
+    for (t, s), jobs in itertools.groupby(worker_jobs(arms, worker, n_workers), key=lambda j: j[1:]):
+        pair = [arm for arm, _, _ in jobs]
+        done = [a for a in pair if is_done(a, t, s)]
+        errors = sum(not launch(a, t, s) for a in pair if a not in done)
+        if not errors and done and mismatched(pair, t, s):  # an earlier run disagrees with a new one: redo it too
+            errors += sum(not launch(a, t, s) for a in done)
+        if not errors and mismatched(pair, t, s):
+            print(f"{t} s{s}: the runs of this pair still differ in their paired fingerprints", flush=True)
+            errors += 1
+        failed += errors
     print(f"DONE worker {worker} ({failed} failed)", flush=True)
     sys.exit(1 if failed else 0)
 
@@ -377,8 +502,6 @@ def train(arms, worker, n_workers):
 
 def check_pairs(runs, arms):
     """runs[(arm, target, seed)] -> result JSON. Raise ValueError listing every run or pair that must not be compared."""
-    n_updates = CFG["epochs"] * CFG["updates_per_epoch"]
-    n_draws = n_updates * CFG["accumulation"] * CFG["microbatch"]
     bad = []
     for t in TARGETS:
         for s in SEEDS:
@@ -388,7 +511,7 @@ def check_pairs(runs, arms):
                 continue
             for a in arms:
                 r = runs[a, t, s]
-                if r["config"] != CFG or r["updates"] != n_updates or r["sample_draws"] != n_draws:
+                if not prescribed(r):
                     bad.append(f"{a} {t} s{s}: not the prescribed configuration / training exposure")
             ref = runs[arms[0], t, s]["fingerprint"]
             for a in arms[1:]:
@@ -484,18 +607,27 @@ def verify_runs(arms, runs, scores, meta, prep):
                     raise ValueError(f"{a} {t} s{s}: train/val/eval cases differ from the current caches")
                 if r["data_sha256"] != prep["data_sha256"][a]:
                     raise ValueError(f"{a} {t} s{s}: trained on inputs other than the current `prepare` output")
+                if r.get("code_sha256") != code_sha():
+                    raise ValueError(f"{a} {t} s{s}: made with other training code than the current one")
                 if not np.isfinite(scores[a, t, s]).all():
                     raise ValueError(f"{a} {t} s{s}: non-finite scores")
 
 
 def report():
-    runs, scores, best_scores = _load_runs()
-    prep = json.load(open(os.path.join(OUT, "prepare.json")))
+    with lock("inputs", shared=True):
+        _report()
+
+
+def _report():
+    with lock("publish", shared=True, wait=True):
+        runs, scores, best_scores = _load_runs()
+    prep = load_manifest(PRIMARY)
     _, meta = load_all(None, root=IMG_ROOT[224])
     verify_runs(PRIMARY, runs, scores, meta, prep)
     secondary, skipped = any(a == "r448_indep" for a, _, _ in runs), ""
     if secondary:
         try:
+            load_manifest(["r448_indep"])
             verify_runs(PRIMARY + ["r448_indep"], runs, scores, meta, prep)
         except ValueError as e:
             secondary, skipped = False, str(e)
